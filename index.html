@@ -1,0 +1,82 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><title>GEMS | Monitoring kWh</title><style>*{box-sizing:border-box}body{margin:0;background:#0b1626;color:#e7eff8;font:16px system-ui}main{max-width:1240px;margin:auto;padding:30px}h1{font-size:clamp(32px,5vw,52px);margin:12px 0}h2{margin-top:30px}p,small{color:#adc3d8;line-height:1.6}a{color:#45d9cd}nav{display:flex;gap:18px;flex-wrap:wrap;border-bottom:1px solid #29435a;padding:15px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}section,.card{background:#13283c;border:1px solid #29435a;border-radius:14px;padding:20px;margin:10px 0}.card strong{display:block;color:#45d9cd;font-size:clamp(20px,3vw,27px);margin-top:12px;overflow-wrap:anywhere}button,input{font:inherit;padding:11px;border:1px solid #557187;border-radius:8px;background:#0b1626;color:#fff;max-width:100%}button{background:#45d9cd;color:#09232a;font-weight:bold;cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}label{display:block;margin:8px 0}form,.actions{display:flex;gap:12px;align-items:end;flex-wrap:wrap}.warn{color:#ffd28a}.wrap{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{padding:12px;text-align:left;border-bottom:1px solid #29435a}svg{width:100%;height:auto}.tag{display:inline-block;color:#ffd28a;border:1px solid #856c3c;border-radius:30px;padding:6px 10px;font-size:12px}footer{margin:30px 0;color:#adc3d8;font-size:13px}</style></head><body><main><small>GPRO / ENERGY MANAGEMENT SYSTEM</small><h1>GEMS Cloud</h1><span class="tag">PILOT · IMPORT REVIEW · NON-LIVE</span><p>Monitoring energi berdasarkan ekspor PUSR. File diproses di browser dan tidak dikirim ke server. Neon belum terhubung pada deployment ini.</p><nav><a href="#import">Upload Excel</a><a href="#ringkasan">Ringkasan</a><a href="#grafik">Grafik</a><a href="#tarif">Tarif</a><a href="#kesehatan">Kesehatan</a><a href="#histori">Histori</a></nav><h2 id="import">Upload Excel PUSR</h2><section><form id="upload"><div><label for="file">File asli tiga sheet (.xlsx)</label><input id="file" type="file" accept=".xlsx" required></div><button id="go">Upload & validasi</button><button id="clear" type="button">Hapus data</button></form><p id="status" role="status" aria-live="polite">Maksimal 512 KiB. Belum ada file.</p><p class="warn">Simpan ke Neon dan sinkronisasi otomatis belum diaktifkan. Jangan gunakan untuk tagihan resmi.</p></section><div id="dashboard" hidden><h2 id="ringkasan">Ringkasan energi</h2><p id="identity"></p><div class="grid"><div class="card"><small>Energi kumulatif</small><strong id="total">—</strong></div><div class="card"><small>Forward</small><strong id="forward">—</strong></div><div class="card"><small>Reverse</small><strong id="reverse">—</strong></div><div class="card"><small>Sampel</small><strong id="samples">—</strong></div><div class="card"><small>Delta forward</small><strong id="delta">—</strong></div><div class="card"><small>Terakhir (WIB)</small><strong id="last">—</strong></div></div><p id="period"></p><h2 id="grafik">Grafik konsumsi kumulatif</h2><section><svg id="chart" viewBox="0 0 740 215" role="img" aria-label="Grafik total kWh; jeda lebih dari 150 detik tidak dihubungkan"></svg><small>Jeda di atas 150 detik tidak dihubungkan. Tidak ada interpolasi.</small></section><h2 id="tarif">Simulasi biaya listrik</h2><section><div class="actions"><div><label for="normal">LWBP (Rp/kWh)</label><input id="normal" type="number" min="0" max="100000" step=".01" value="2200"></div><div><label for="peak">WBP (Rp/kWh)</label><input id="peak" type="number" min="0" max="100000" step=".01" value="4400"></div></div><p id="ratesError" class="warn"></p><small>WBP 17.00–22.00 WIB, LWBP 22.00–17.00 WIB. Tarif contoh dapat diubah.</small><div class="grid"><div class="card"><small>LWBP</small><strong id="normalKwh">—</strong></div><div class="card"><small>WBP</small><strong id="peakKwh">—</strong></div><div class="card"><small>Belum teralokasi</small><strong id="unknown">—</strong></div><div class="card"><small>Subtotal simulasi</small><strong id="subtotal">—</strong></div></div><p>Jeda, lintas batas tarif, dan reset tidak diasumsikan sebagai konsumsi tertagih. Reverse tidak ditagihkan.</p></section><h2 id="kesehatan">Kesehatan data</h2><section><p id="healthText"></p><p>Identitas perangkat belum dicocokkan dengan inventaris Neon. Tidak ada klaim koneksi live.</p></section><h2 id="histori">Histori sampel</h2><section class="wrap"><table><thead><tr><th>Waktu WIB</th><th>Total kWh</th><th>Forward</th><th>Reverse</th><th>Delta</th><th>Kategori</th><th>Biaya</th></tr></thead><tbody id="historyBody"></tbody></table></section></div><footer>GEMS · Pilot review · Data historis tidak ditulis ke database · Bukan tagihan resmi.</footer></main><script>function reconcile(sheets){
+ const names=["total_kwh","forward_kwh","reverse_kwh"], map=new Map(); let identity=null,records=0;
+ if(sheets.length!==3)throw Error("Diperlukan tiga sheet.");
+ for(let i=0;i<3;i++){
+  const s=sheets[i]; if(s.name!==names[i]||s.rows.length<2||s.rows.length>2001||s.rows[0].join("|")!=="device name|device number|variate name|time|value")throw Error("Format sheet tidak sesuai PUSR.");
+  for(const [device,number,variable,time,value] of s.rows.slice(1)){
+   if(!device||!/^\d{8,30}$/.test(number)||variable!==s.name||!/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}$/.test(time)||!/^\d{1,9}(?:\.\d{1,3})?$/.test(value))throw Error("Record tidak valid.");
+   if(!identity)identity={device,number};if(device!==identity.device||number!==identity.number)throw Error("Identitas perangkat tidak konsisten.");
+   const t=Date.parse(time.replace(" ","T")+"+07:00");if(!Number.isFinite(t)||new Date(t+25200000).toISOString().slice(0,-1).replace("T"," ")!==time)throw Error("Timestamp tidak valid.");
+   const [a,b=""]=value.split("."),v=Number(a)*1000+Number(b.padEnd(3,"0"));if(v>429496729500)throw Error("Register melampaui batas.");
+   const row=map.get(t)||{t};if(Object.hasOwn(row,variable))throw Error("Duplikat timestamp.");row[variable]=v;map.set(t,row);records++;
+  }
+ }
+ const rows=[...map.values()].sort((a,b)=>a.t-b.t).map(r=>{if(names.some(n=>!Object.hasOwn(r,n))||r.total_kwh!==r.forward_kwh+r.reverse_kwh)throw Error("Sampel tidak lengkap atau rekonsiliasi energi gagal.");return {t:r.t,...Object.fromEntries(names.map(n=>[n,r[n]/1000]))};});
+ if(!rows.length||records!==rows.length*3)throw Error("Sampel tidak konsisten.");return {identity,records,rows};
+}
+function tariff(rows,normal,peak){
+ let n=0,p=0,unknown=0,invalid=0,gap=0;const details=[];
+ for(let i=0;i<rows.length;i++){
+  const r=rows[i],v=rows[i-1];let delta=null,category="BASELINE",cost=null;
+  if(v){const seconds=(r.t-v.t)/1000;delta=Math.round((r.forward_kwh-v.forward_kwh)*1000)/1000;
+   if(seconds<=0||delta<0||r.total_kwh<v.total_kwh||r.reverse_kwh<v.reverse_kwh){invalid++;category="RESET / INVALID";}
+   else{const w=new Date(v.t+25200000),h=w.getUTCHours(),mid=Date.UTC(w.getUTCFullYear(),w.getUTCMonth(),w.getUTCDate())-25200000,cut=mid+(h<17?17:h<22?22:41)*3600000,band=h>=17&&h<22?"WBP":"LWBP";
+    if(r.t>cut){unknown+=delta;category="BOUNDARY";}
+    else if(seconds>150){unknown+=delta;gap++;category="GAP "+band;}
+    else if(band==="WBP"){p+=delta;category=band;cost=delta*peak;}else{n+=delta;category=band;cost=delta*normal;}
+   }
+  }details.push({...r,delta,category,cost});
+ }
+ return {n,p,unknown,invalid,gap,subtotal:rows.length>1&&!invalid?Math.round((n*normal+p*peak)*100)/100:null,details};
+}
+async function parseWorkbook(file){
+ const LIMIT=512*1024,MAX=2*1024*1024; if(!file||file.size>LIMIT||file.size<22||!file.name.toLowerCase().endsWith(".xlsx"))throw Error("Gunakan file XLSX asli, maksimal 512 KiB.");
+ const b=new Uint8Array(await file.arrayBuffer()),v=new DataView(b.buffer),u16=x=>v.getUint16(x,true),u32=x=>v.getUint32(x,true),end=b.length-22;
+ if(u32(end)!==0x06054b50||u16(end+4)||u16(end+6)||u16(end+20))throw Error("ZIP tidak didukung.");
+ const n=u16(end+10),start=u32(end+16);if(n<5||n>32||u16(end+8)!==n||start+u32(end+12)!==end)throw Error("Struktur ZIP tidak valid.");
+ const names=["xl/workbook.xml","xl/_rels/workbook.xml.rels",...Array.from({length:3},(_,i)=>"xl/worksheets/sheet"+(i+1)+".xml")],files=new Map(),seen=new Set(),decoder=new TextDecoder("utf-8",{fatal:true});let p=start,total=0;
+ for(let i=0;i<n;i++){
+  if(p+46>end||u32(p)!==0x02014b50)throw Error("ZIP rusak.");
+  const flags=u16(p+8),method=u16(p+10),compressed=u32(p+20),raw=u32(p+24),nl=u16(p+28),extra=u16(p+30),comment=u16(p+32),offset=u32(p+42);
+  if(p+46+nl+extra+comment>end||flags&1||![0,8].includes(method)||raw>MAX||(total+=raw)>5*1024*1024)throw Error("Batas ZIP terlampaui.");
+  const name=decoder.decode(b.slice(p+46,p+46+nl));p+=46+nl+extra+comment;
+  if(seen.has(name)||!/^[-\w./\[\]]+$/.test(name)||name.split("/").includes("..")||/vbaProject|externalLinks|\.bin$/i.test(name))throw Error("Isi ZIP tidak diizinkan.");seen.add(name);
+  if(!names.includes(name))continue;
+  if(offset+30>start||u32(offset)!==0x04034b50||u16(offset+8)!==method||u16(offset+6)!==flags)throw Error("ZIP rusak.");
+  const lnl=u16(offset+26),pos=offset+30+lnl+u16(offset+28);if(pos+compressed>start||decoder.decode(b.slice(offset+30,offset+30+lnl))!==name)throw Error("ZIP rusak.");
+  let bytes=b.slice(pos,pos+compressed);
+  if(method===8){const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();const chunks=[];let length=0;try{while(true){const {done,value}=await reader.read();if(done)break;length+=value.length;if(length>MAX||length>raw){await reader.cancel();throw Error("Batas dekompresi terlampaui.");}chunks.push(value);}}finally{reader.releaseLock();}bytes=new Uint8Array(length);let off=0;for(const chunk of chunks){bytes.set(chunk,off);off+=chunk.length;}}
+  if(bytes.length!==raw)throw Error("Ukuran XML tidak valid.");
+  const xml=decoder.decode(bytes);if(/<!DOCTYPE|<!ENTITY|<f(?:\s|>)|<hyperlink|<externalReference/i.test(xml))throw Error("XML tidak diizinkan.");files.set(name,xml);
+ }
+ if(p!==end||files.size!==names.length)throw Error("Sheet tidak lengkap.");
+ const wb=files.get(names[0]),rels=files.get(names[1]),sheets=[...wb.matchAll(/<sheet name="([^"<>]+)" r:id="(rId\d+)" sheetId="(\d+)"\/>/g)];if(sheets.length!==3||[...wb.matchAll(/<sheet\s/g)].length!==3)throw Error("Workbook harus memiliki tiga sheet PUSR.");
+ const out=[];
+ for(let i=0;i<3;i++){
+  const [,name,rid,id]=sheets[i];const rel=[...rels.matchAll(/<Relationship Id="(rId\d+)" Target="([^"<>]+)" Type="([^"<>]+)"\/>/g)].filter(x=>x[1]===rid);
+  if(id!==String(i+1)||rel.length!==1||rel[0][2]!=="worksheets/sheet"+(i+1)+".xml"||!rel[0][3].endsWith("/worksheet"))throw Error("Relasi sheet tidak valid.");
+  const body=files.get(names[i+2]).match(/<sheetData>([\s\S]*?)<\/sheetData>/);if(!body)throw Error("Tidak ada data.");
+  const rr=[...body[1].matchAll(/<row r="(\d+)">([\s\S]*?)<\/row>/g)];
+  if(rr.length<2||rr.length>2001||body[1].replace(/<row r="\d+">[\s\S]*?<\/row>/g,"").trim())throw Error("Format baris tidak valid.");
+  const rows=rr.map((r,j)=>{if(r[1]!==String(j+1))throw Error("Nomor baris tidak valid.");const re=/<c r="([A-E])([0-9]+)" t="inlineStr"><is><t>([^<>&]*)<\/t><\/is><\/c>/g,c=[...r[2].matchAll(re)];if(c.length!==5||r[2].replace(re,"").trim()||c.some((x,k)=>x[1]!=="ABCDE"[k]||x[2]!==r[1]))throw Error("Format sel tidak valid.");return c.map(x=>x[3]);});
+  out.push({name,rows});
+ }return reconcile(out);
+}
+(function ui(){
+ const $=id=>document.getElementById(id),fmt=n=>n==null?"—":n.toLocaleString("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2}),time=t=>new Date(t).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"}),money=n=>n==null?"—":"Rp "+n.toLocaleString("id-ID",{maximumFractionDigits:2});let state=null,busy=false;
+ const svg=(name,attrs)=>{const e=document.createElementNS("http://www.w3.org/2000/svg",name);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e};
+ function render(){
+  if(!state)return;const {rows,records,identity}=state,last=rows.at(-1),first=rows[0];const normal=Number($("normal").value),peak=Number($("peak").value);
+  if(!$("normal").value||!$("peak").value||![normal,peak].every(n=>Number.isFinite(n)&&n>=0&&n<=100000)){ $("ratesError").textContent="Tarif harus 0–100.000 Rp/kWh.";return;}$("ratesError").textContent="";
+  const c=tariff(rows,normal,peak);$("total").textContent=fmt(last.total_kwh)+" kWh";$("forward").textContent=fmt(last.forward_kwh)+" kWh";$("reverse").textContent=fmt(last.reverse_kwh)+" kWh";$("samples").textContent=rows.length.toLocaleString("id-ID");$("delta").textContent=c.invalid?"Tidak valid":fmt(last.forward_kwh-first.forward_kwh)+" kWh";$("last").textContent=time(last.t);$("period").textContent=time(first.t)+" — "+time(last.t)+" WIB";$("identity").textContent=identity.device+" · No. akhir "+identity.number.slice(-4)+" · Identitas konsisten dalam file, belum dicocokkan ke Neon.";
+  $("normalKwh").textContent=fmt(c.n)+" kWh";$("peakKwh").textContent=fmt(c.p)+" kWh";$("unknown").textContent=fmt(c.unknown)+" kWh";$("subtotal").textContent=money(c.subtotal);$("healthText").textContent=records+" record · "+rows.length+" sampel lengkap · "+c.gap+" jeda satu band >150 detik · "+c.invalid+" reset/invalid. Sumber: file, bukan live telemetry.";
+  const chart=$("chart");chart.replaceChildren();const min=first.total_kwh,max=Math.max(...rows.map(x=>x.total_kwh)),lo=Math.min(min,...rows.map(x=>x.total_kwh)),span=Math.max(max-lo,.001),dt=Math.max(last.t-first.t,1),x=r=>44+660*(r.t-first.t)/dt,y=r=>190-150*(r.total_kwh-lo)/span;
+  for(let i=0;i<5;i++){const yy=40+i*37.5;chart.append(svg("line",{x1:44,x2:704,y1:yy,y2:yy,stroke:"#274458"}));const label=svg("text",{x:4,y:yy+4,fill:"#a8c1d6","font-size":10});label.textContent=fmt(max-i*span/4);chart.append(label);}
+  let d="";for(let i=0;i<rows.length;i++)d+=(i===0||rows[i].t-rows[i-1].t>150000?"M":"L")+x(rows[i])+" "+y(rows[i])+" ";chart.append(svg("path",{d,fill:"none",stroke:"#45d9cd","stroke-width":2}));if(rows.length===1)chart.append(svg("circle",{cx:x(first),cy:y(first),r:4,fill:"#45d9cd"}));
+  const body=$("historyBody");body.replaceChildren();for(const r of c.details.slice().reverse()){const tr=document.createElement("tr");for(const value of [time(r.t),fmt(r.total_kwh),fmt(r.forward_kwh),fmt(r.reverse_kwh),fmt(r.delta),r.category,money(r.cost)]){const td=document.createElement("td");td.textContent=value;tr.append(td);}body.append(tr);}
+  $("dashboard").hidden=false;
+ }
+ $("upload").addEventListener("submit",async e=>{e.preventDefault();if(busy)return;busy=true;$("go").disabled=true;state=null;$("dashboard").hidden=true;$("status").textContent="Memvalidasi file...";try{state=await parseWorkbook($("file").files[0]);render();$("status").textContent="Validasi file berhasil. Tidak ada perubahan database.";}catch(err){$("status").textContent="Validasi gagal: "+err.message;}finally{busy=false;$("go").disabled=false;}});
+ for(const id of ["normal","peak"])$(id).addEventListener("input",render);
+ $("clear").addEventListener("click",()=>{state=null;$("file").value="";$("dashboard").hidden=true;$("historyBody").replaceChildren();$("chart").replaceChildren();$("status").textContent="Data dihapus dari tampilan. Tidak ada penyimpanan server.";});
+})();</script></body></html>

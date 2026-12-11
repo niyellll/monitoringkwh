@@ -95,14 +95,14 @@ async function parseWorkbook(file){
   out.push({name,rows});
  }return reconcile(out);
 }
-(function forwardEvidence(first,last,count,invalid){
+function forwardEvidence(first,last,count,invalid){
  const fmt=n=>n.toLocaleString("id-ID",{minimumFractionDigits:2,maximumFractionDigits:3});
  const start=fmt(first.forward_kwh),end=fmt(last.forward_kwh);
  const valid=count>=2&&!invalid;
  const difference=valid?fmt(Math.round((last.forward_kwh-first.forward_kwh)*1000)/1000)+" kWh":invalid?"Tidak valid":"Belum cukup data";
  return {start:start+" kWh",end:end+" kWh",difference,formula:valid?end+" − "+start+" = "+difference:invalid?"Perhitungan tidak valid karena terdapat reset atau penurunan register.":"Diperlukan minimal dua pembacaan untuk menghitung konsumsi."};
 }
-function ui(){
+(function ui(){
  const $=id=>document.getElementById(id),fmt=n=>n==null?"—":n.toLocaleString("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2}),time=t=>new Date(t).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"}),money=n=>n==null?"—":"Rp "+n.toLocaleString("id-ID",{maximumFractionDigits:2});let state=null,busy=false;
  const svg=(name,attrs)=>{const e=document.createElementNS("http://www.w3.org/2000/svg",name);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e};
  function render(){

@@ -239,7 +239,7 @@ function createGemsWorkbook(state,normal,peak){
  "xl/worksheets/sheet1.xml":sheet(summary,[32,27,29,27],["A1:D1","A2:D2","A19:D19","A20:D20","A21:D21"],false),
  "xl/worksheets/sheet2.xml":sheet(rates,[32,24,25,26],["A1:D1","A2:D2","A12:D12","A13:D13","A14:D14"],false),
  "xl/worksheets/sheet3.xml":sheet(history,[25,20,20,20,24,21,22],["A1:G1","A2:G2"],true),
- "xl/worksheets/sheet4.xml":sheet([[t("GEMS | ARUS LISTRIK",1)],[t("Pembacaan Ampere aktual · WIB · Sel kosong berarti tidak ada data",2)],[],["Waktu (WIB)","Fase R (A)","Fase S (A)","Fase T (A)"].map(x=>t(x,5)),...(state.currentRows||[]).map(v=>[n(date(v.t),8),...["current_a","current_b","current_c"].map(k=>v[k]==null?empty():n(v[k],13))])],[28,24,24,24],["A1:D1","A2:D2"],true),
+ "xl/worksheets/sheet4.xml":sheet([[t("GEMS | ARUS LISTRIK",1)],[t("Pembacaan Ampere aktual · WIB · Sel kosong berarti tidak ada data",2)],[],["Waktu (WIB)","Fase R (A)","Fase S (A)","Fase T (A)"].map(x=>t(x,5)),...(state.currentRows||[]).filter(v=>["current_a","current_b","current_c"].some(k=>Object.hasOwn(v,k))).map(v=>[n(date(v.t),8),...["current_a","current_b","current_c"].map(k=>v[k]==null?empty():n(v[k],13))])],[28,24,24,24],["A1:D1","A2:D2"],true),
  "xl/worksheets/sheet5.xml":sheet([[t("GEMS | PARAMETER KELISTRIKAN",1)],[t("Pembacaan aktual · WIB · Satuan sesuai skema impor GEMS",2)],[],["Waktu (WIB)","Parameter","Nilai","Satuan"].map(x=>t(x,5)),...(state.currentRows||[]).flatMap(v=>meterParameters().filter(s=>Object.hasOwn(v,s.key)).map(s=>[n(date(v.t),8),t(s.label),n(v[s.key],13),t(s.unit)]))],[28,34,24,14],["A1:D1","A2:D2"],true)
  };
  return files;
@@ -306,7 +306,7 @@ function filterMeterHistory(m,start,end){
  }
  function resetDates(){$("dateStart").value="";$("dateEnd").value="";}
  function renderAmps(data){
-  const rows=data.currentRows||[],keys=["current_a","current_b","current_c"],af=n=>n==null?"—":n.toLocaleString("id-ID",{minimumFractionDigits:2,maximumFractionDigits:6});
+  const keys=["current_a","current_b","current_c"],rows=(data.currentRows||[]).filter(v=>keys.some(k=>Object.hasOwn(v,k))),af=n=>n==null?"—":n.toLocaleString("id-ID",{minimumFractionDigits:2,maximumFractionDigits:6});
   keys.forEach((k,i)=>{const last=rows.slice().reverse().find(v=>Object.hasOwn(v,k));$("amps"+i).textContent=last?af(last[k])+" A":"—";$("ampTime"+i).textContent=last?time(last.t)+" WIB":"Belum ada data";});
   $("ampStatus").textContent=rows.length?rows.length.toLocaleString("id-ID")+" waktu pembacaan arus dalam periode.":"Belum ada pembacaan arus. Ekspor current_a, current_b, current_c setelah register dan satuan A diverifikasi.";
   const body=$("ampHistory");body.replaceChildren();for(const v of rows.slice().reverse()){const tr=document.createElement("tr");for(const val of [time(v.t),...keys.map(k=>af(v[k]))]){const td=document.createElement("td");td.textContent=val;tr.append(td);}body.append(tr);}
